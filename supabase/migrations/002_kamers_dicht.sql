@@ -175,7 +175,9 @@ as $$
 declare
   v_state jsonb;
 begin
-  if jsonb_typeof(p_state) is distinct from 'object'
+  -- Null apart weigeren: null + 1 is null, en dat is gelijk aan een ontbrekende rev
+  if p_expected_rev is null
+     or jsonb_typeof(p_state) is distinct from 'object'
      or (p_state->>'rev')::integer is distinct from p_expected_rev + 1
      or length(p_state::text) > 500000 then
     raise exception 'ongeldige spelstand';
@@ -192,7 +194,7 @@ begin
     return null;
   end if;
 
-  if coalesce((v_state->>'rev')::integer, 0) <> p_expected_rev then
+  if coalesce((v_state->>'rev')::integer, 0) is distinct from p_expected_rev then
     return jsonb_build_object('saved', false, 'state', v_state);
   end if;
 
