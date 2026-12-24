@@ -42,7 +42,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <h1 className="font-extrabold text-lg sm:text-xl tracking-tight bg-gradient-to-r from-amber-200 via-orange-400 to-yellow-300 bg-clip-text text-transparent drop-shadow-sm">
               {getTranslation(language, 'appName')}
             </h1>
-            <div className="flex items-center gap-1.5 text-[11px] text-amber-400/80 font-medium">
+            <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-amber-400/80 font-medium">
               <span>{getTranslation(language, 'tagline')}</span>
               {roomCode && (
                 <span className="bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded text-[10px] font-mono border border-amber-500/30">
