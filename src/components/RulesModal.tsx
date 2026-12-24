@@ -133,12 +133,6 @@ export const RulesModal: React.FC<RulesModalProps> = ({ language, onClose, gameM
                   ? 'De eerste speler met 10 correct geplaatste kaarten wint en is de Hitster.'
                   : 'The first player with 10 correctly placed cards wins and becomes the Hitster.'}
               </Step>
-
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-400">
-                {isNl
-                  ? 'Tip: 3 munten inruilen laat je de bovenste kaart meteen goed plaatsen, zonder te raden.'
-                  : 'Tip: trade 3 tokens to place the top card correctly without guessing.'}
-              </div>
             </>
           )}
         </div>
