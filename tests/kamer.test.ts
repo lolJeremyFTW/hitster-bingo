@@ -83,6 +83,8 @@ test('feest-3: een claim tijdens het omdraaien gaat mee, een claim erna vervalt'
   const hostId = host.session.getView().myPlayerId!;
   zet(host.session, s => drawCard(s, track));
   zet(host.session, s => placeCard(s, hostId, 't1', 0));
+  // Drie plekken, zodat Bo straks een vrije plek kiest en alleen te laat is
+  zet(host.session, s => ({ ...s, players: s.players.map(p => p.id === hostId ? { ...p, timeline: [kaart(1980), kaart(2000)] } : p) }));
   await settle();
   const [idA, idB] = [a, b].map(t => t.session.getView().myPlayerId!);
 
@@ -91,7 +93,7 @@ test('feest-3: een claim tijdens het omdraaien gaat mee, een claim erna vervalt'
   await settle();
   assert.equal(stand(host.session).lastOutcome?.successfulStealerId, idA);
 
-  zet(b.session, s => claimSteal(s, idB, 't1', 1));
+  zet(b.session, s => claimSteal(s, idB, 't1', 2));
   await settle();
   assert.equal(stand(b.session).steals.length, 1);
   assert.equal(stand(host.session).steals.length, 1);
@@ -169,6 +171,18 @@ test('feest-10: herladen brengt je terug als dezelfde speler, ook als de verbind
   await hostHerladen.restore(null);
   assert.equal(hostHerladen.getView().roomCode, 'ABCD');
   assert.equal(hostHerladen.getView().isHost, true);
+});
+
+test('feest-10: een mislukt nieuw spel tijdens het terugkeren blokkeert het meedoen niet', async () => {
+  const { server, gasten: [a] } = await tafel('Ada');
+  const herladen = a.reload();
+  server.setDown(true);
+  const terug = herladen.restore(null);
+  assert.equal(herladen.getView().restoring, true);
+  assert.equal(await herladen.openRoom('WXYZ', 'classic', 'Ada', klassiek('Ada')), false);
+  await terug;
+  // Zolang dit waar is blijft het venster om mee te doen verborgen
+  assert.equal(herladen.getView().restoring, false);
 });
 
 test('feest-10: een nieuw gescande QR-code gaat voor op de oude kamer', async () => {

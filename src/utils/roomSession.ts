@@ -239,7 +239,8 @@ export function createRoomSession(api: RoomApi, openChannel: OpenChannel, store:
     ): Promise<boolean> => {
       if (view.status === 'connecting') return false;
       const mine = ++generation;
-      set({ status: 'connecting', error: null });
+      // Een lopende poging om terug te keren naar de vorige kamer vervalt hiermee
+      set({ status: 'connecting', error: null, restoring: false });
       try {
         const { code, playerId } = await api.create(preferredCode, mode, name);
         if (mine !== generation) return false;
@@ -260,7 +261,8 @@ export function createRoomSession(api: RoomApi, openChannel: OpenChannel, store:
     joinRoom: async (code: string, name: string): Promise<boolean> => {
       if (view.status === 'connecting') return false;
       const mine = ++generation;
-      set({ status: 'connecting', error: null });
+      // Een lopende poging om terug te keren naar de vorige kamer vervalt hiermee
+      set({ status: 'connecting', error: null, restoring: false });
       try {
         const playerId = await api.join(code, name);
         const room = await api.snapshot(code);

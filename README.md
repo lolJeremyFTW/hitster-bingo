@@ -55,7 +55,7 @@ Open de app op **127.0.0.1**, niet op `localhost` — Spotify weigert `localhost
 als redirect URI. Voor Spotify-login tijdens lokaal ontwikkelen moet
 `http://127.0.0.1:5173` als redirect URI in het dashboard staan.
 
-`npm test` draait de tests (Node 22.15 of nieuwer), `npm run build` bouwt (met
+`npm test` draait de tests (Node 22.18 of nieuwer), `npm run build` bouwt (met
 typecheck), `npm run lint` draait oxlint. Elke push
 naar `main` deployt automatisch via Vercel.
 

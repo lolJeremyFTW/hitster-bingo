@@ -82,15 +82,25 @@ export function useRoom(): RoomView & RoomActions & { serverAvailable: boolean |
   // Vooraf weten of kamers kunnen, zodat de lobby geen QR-code toont die
   // nergens heen gaat
   useEffect(() => {
+    let reached = false;
     const check = () => {
       api.snapshot('0000').then(
-        () => setServerAvailable(true),
+        () => { reached = true; setServerAvailable(true); },
         (err: unknown) => setServerAvailable(err instanceof RoomError ? false : null)
       );
     };
+    // Eén mislukte poging mag niet de hele avond "niet bereikbaar" blijven
+    const retry = () => {
+      if (!reached && document.visibilityState === 'visible') check();
+    };
+
     check();
+    const timer = setInterval(retry, REFRESH_MS);
     window.addEventListener('online', check);
-    return () => window.removeEventListener('online', check);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', check);
+    };
   }, []);
 
   return {
