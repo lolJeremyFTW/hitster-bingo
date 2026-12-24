@@ -21,7 +21,15 @@ export interface BingoRound {
   revealed: boolean;
   /** Alleen gevuld na het onthullen */
   track: CustomTrack | null;
+  /**
+   * Kenmerk van de laatste draai of kaart. Viel het antwoord van de server weg,
+   * dan wordt die zet opnieuw geprobeerd; zo telt hij niet als een extra ronde.
+   */
+  moveId?: string;
 }
+
+/** Vooraf bepalen en niet in de zet zelf: een zet wordt soms opnieuw uitgevoerd */
+export const newMoveId = () => Math.random().toString(36).slice(2);
 
 export function createRound(gridSize: GridSize, category?: BingoCategory): BingoRound {
   return { rev: 0, gridSize, roundId: 0, category, hasTrack: false, revealed: false, track: null };
@@ -34,7 +42,13 @@ export function createRound(gridSize: GridSize, category?: BingoCategory): Bingo
  * onthuld is; dat hoort dan bij deze ronde. Zo niet, dan speel je met een
  * fysieke kaart tot er een nummer getrokken wordt.
  */
-export function spinRound(round: BingoRound, color: HitsterColor, trackWaiting: boolean): BingoRound {
+export function spinRound(
+  round: BingoRound,
+  color: HitsterColor,
+  trackWaiting: boolean,
+  moveId?: string
+): BingoRound {
+  if (moveId && round.moveId === moveId) return round;
   return {
     ...round,
     color,
@@ -42,6 +56,7 @@ export function spinRound(round: BingoRound, color: HitsterColor, trackWaiting: 
     hasTrack: trackWaiting,
     revealed: false,
     track: null,
+    moveId,
   };
 }
 
@@ -50,8 +65,9 @@ export function pickCategory(round: BingoRound, category: BingoCategory): BingoR
   return { ...round, category };
 }
 
-export function drawRound(round: BingoRound): BingoRound {
-  return { ...round, roundId: round.roundId + 1, hasTrack: true, revealed: false, track: null };
+export function drawRound(round: BingoRound, moveId?: string): BingoRound {
+  if (moveId && round.moveId === moveId) return round;
+  return { ...round, roundId: round.roundId + 1, hasTrack: true, revealed: false, track: null, moveId };
 }
 
 export function revealRound(round: BingoRound, track: CustomTrack): BingoRound {

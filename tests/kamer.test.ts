@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createFakeServer, settle } from './fakeServer.ts';
 import type { Versioned } from '../src/utils/syncedState.ts';
 import type { RoomSession } from '../src/utils/roomSession.ts';
+import { createRound, drawRound, spinRound, type BingoRound } from '../src/utils/bingoRound.ts';
 import {
   claimSteal, createInitialState, createPlayer, drawCard, mergeRoomPlayers, nextTurn, placeCard, resolveTurn,
   type ClassicGameState, type TimelineCard,
@@ -114,6 +115,30 @@ test('feest-3: valt het antwoord van de server weg, dan telt de zet niet dubbel'
   await settle();
   assert.equal((server.rooms.get('ABCD')!.state as unknown as ClassicGameState).steals.length, 1);
   assert.equal(a.session.getView().status, 'connected');
+});
+
+test('feest-3: valt het antwoord weg op een draai of kaart, dan blijft het een ronde', async () => {
+  const server = createFakeServer();
+  const { session, phone } = server.createPhone();
+  await session.openRoom('ABCD', 'sideA', 'Host', () => createRound(4));
+  await settle();
+  const ronde = () => server.rooms.get('ABCD')!.state as unknown as BingoRound;
+  const doe = async (move: (prev: BingoRound) => BingoRound) => {
+    phone.loseNextAnswer = true;
+    session.update(move as unknown as (prev: Versioned) => Versioned);
+    await settle();
+    await session.refresh();
+    await settle();
+  };
+
+  await doe(r => spinRound(r, 'blue', false, 'draai'));
+  assert.equal(ronde().roundId, 1);
+  await doe(r => drawRound(r, 'kaart'));
+  assert.equal(ronde().roundId, 2);
+  assert.equal(ronde().hasTrack, true);
+  // Een volgende draai op dezelfde kleur is wel een nieuwe ronde
+  await doe(r => spinRound(r, 'blue', true, 'draai 2'));
+  assert.equal(ronde().roundId, 3);
 });
 
 test('feest-9: een telefoon die sliep haalt gemiste zetten in en verstuurt zijn eigen', async () => {

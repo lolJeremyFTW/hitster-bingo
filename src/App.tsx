@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Navbar } from './components/Navbar';
 import { RoomLobby } from './components/RoomLobby';
 import { DiscoBallSpinner } from './components/DiscoBallSpinner';
@@ -11,7 +11,7 @@ import { useRoom } from './utils/useRoom';
 import { describeRoomError } from './utils/roomSession';
 import type { Move, Versioned } from './utils/syncedState';
 import {
-  createRound, drawRound, markableColor, NO_PROGRESS, pickCategory, progressFor, revealRound, spinRound, toggleTile,
+  createRound, drawRound, markableColor, newMoveId, NO_PROGRESS, pickCategory, progressFor, revealRound, spinRound, toggleTile,
   type BingoRound, type RoundProgress,
 } from './utils/bingoRound';
 import { loadCard, saveCard } from './utils/gameStorage';
@@ -68,8 +68,9 @@ export function App() {
   /** Van welke speler de kaart hierboven is */
   const [cardOwner, setCardOwner] = useState<string | null>(null);
   // Het nummer dat blind speelt. Blijft op het toestel van de host tot hij het
-  // onthult; daarna staat het in de ronde.
-  const [secretTrack, setSecretTrack] = useState<CustomTrack | null>(null);
+  // onthult; daarna staat het in de ronde. Een ref, want de discobal draait
+  // seconden door en moet aan het eind weten wat er dan klaarligt.
+  const secretTrack = useRef<CustomTrack | null>(null);
   const [bingoNotice, setBingoNotice] = useState<string | null>(null);
 
   const { hasWin, winningIndices } = useMemo(() => checkBingoWin(tiles, gridSize), [tiles, gridSize]);
@@ -169,7 +170,7 @@ export function App() {
     ));
     setProgress(usable?.progress ?? NO_PROGRESS);
     // Een nummer uit een vorig spel hoort niet bij dit spel
-    setSecretTrack(null);
+    secretTrack.current = null;
     setCardOwner(localPlayerId);
   }, [round, localPlayerId, cardOwner, room.roomCode, gameMode, language, activeTrackDeck]);
 
@@ -230,7 +231,7 @@ export function App() {
     forgetLinkedRoom();
     setTiles([]);
     setCardOwner(null);
-    setSecretTrack(null);
+    secretTrack.current = null;
     setShowVictory(false);
     setShowQRShare(false);
     setBingoNotice(null);
@@ -480,7 +481,11 @@ export function App() {
                   <HitsterDiscoBall
                     categories={hitsterCategories}
                     activeColor={activeHitsterCategory?.color}
-                    onColorSelected={(color) => updateRound(prev => spinRound(prev, color, !!secretTrack))}
+                    onColorSelected={(color) => {
+                      const trackWaiting = secretTrack.current !== null;
+                      const moveId = newMoveId();
+                      updateRound(prev => spinRound(prev, color, trackWaiting, moveId));
+                    }}
                     language={language}
                     disabled={!runsTable}
                     disabledLabel={host && (language === 'nl' ? `${host.name} draait` : `${host.name} spins`)}
@@ -500,13 +505,15 @@ export function App() {
                     tracks={activeTrackDeck}
                     language={language}
                     onTrackDrawn={(track) => {
-                      setSecretTrack(track);
-                      updateRound(drawRound);
+                      secretTrack.current = track;
+                      const moveId = newMoveId();
+                      updateRound(prev => drawRound(prev, moveId));
                     }}
                     onRevealChange={(revealed) => {
-                      if (!revealed || !secretTrack) return;
-                      updateRound(prev => revealRound(prev, secretTrack));
-                      setSecretTrack(null);
+                      const track = secretTrack.current;
+                      if (!revealed || !track) return;
+                      updateRound(prev => revealRound(prev, track));
+                      secretTrack.current = null;
                     }}
                   />
                 ) : (
