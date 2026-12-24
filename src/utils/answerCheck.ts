@@ -283,3 +283,50 @@ export function checkAnswer(
     }
   }
 }
+
+/** Stand van het invulvak in de bingo-ronde */
+export interface AnswerSituation {
+  answer: string;
+  /** Pas nakijken als de speler zijn antwoord vastzette */
+  locked: boolean;
+  category?: HitsterCategory;
+  /** Draait de app het nummer? Zo niet, dan ligt er een fysieke kaart op tafel */
+  hasTrack: boolean;
+  /** Alleen bekend na het onthullen */
+  track: CustomTrack | null;
+  /** Oordeel van de spelers zelf, als de app het niet kan */
+  selfJudged: boolean | null;
+}
+
+/**
+ * Oordeel over het vastgezette antwoord, of null zolang er niets te zeggen is.
+ *
+ * Kent de app het nummer niet, of is het antwoord niet na te kijken, dan komt
+ * `needsManualCheck` terug en beslissen de spelers met "Goed" of "Fout".
+ */
+export function judgeAnswer(situation: AnswerSituation, language: Language = 'nl'): AnswerVerdict | null {
+  const { answer, locked, category, hasTrack, track, selfJudged } = situation;
+  const isNl = language === 'nl';
+  if (!locked || !category) return null;
+  if (hasTrack && !track) return null;
+
+  const verdict: AnswerVerdict = track
+    ? checkAnswer(answer, category, track, language)
+    : {
+        correct: false,
+        needsManualCheck: true,
+        message: isNl
+          ? 'Draai de Hitster-kaart om en kijk samen. Had je het goed?'
+          : 'Flip the Hitster card and check together. Were you right?',
+        actual: '',
+      };
+
+  if (!verdict.needsManualCheck || selfJudged === null) return verdict;
+  return {
+    correct: selfJudged,
+    message: selfJudged
+      ? (isNl ? '✅ Goed!' : '✅ Correct!')
+      : (isNl ? '❌ Niet goed. Volgende ronde beter.' : '❌ Not right. Better luck next round.'),
+    actual: verdict.actual,
+  };
+}

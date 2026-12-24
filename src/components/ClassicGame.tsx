@@ -15,6 +15,11 @@ import {
   type ClassicGameState,
   CARDS_TO_WIN,
   canSteal,
+  claimSteal,
+  claimTitleArtist,
+  doubtTitleArtist,
+  drawCard,
+  placeCard,
   correctPositions,
   drawTrack,
   nextTurn,
@@ -190,7 +195,7 @@ export const ClassicGame: React.FC<ClassicGameProps> = ({
   const handleDraw = useCallback(() => {
     const track = drawTrack(tracks, state.usedTrackIds, state.players);
     if (!track) return;
-    setState(prev => ({ ...prev, currentTrack: track, phase: 'listening', placedPosition: null, steals: [], lastOutcome: null }));
+    setState(prev => drawCard(prev, track));
     setViewedPlayerId(null);
     soundEffects.playSpinSelected();
   }, [tracks, state.usedTrackIds, state.players, setState]);
@@ -249,13 +254,15 @@ export const ClassicGame: React.FC<ClassicGameProps> = ({
   }, [state.currentTrack, settings.snippetSeconds, startSnippet]);
 
   const handlePlace = (position: number) => {
-    setState(prev => ({ ...prev, placedPosition: position, phase: 'placed' }));
+    const trackId = state.currentTrack?.id;
+    setState(prev => placeCard(prev, localPlayerId, trackId, position));
     soundEffects.playTilePop(true);
   };
 
   const handleSteal = (position: number) => {
     if (!canSteal(state, localPlayerId, position)) return;
-    setState(prev => ({ ...prev, steals: [...prev.steals, { playerId: localPlayerId, position }] }));
+    const trackId = state.currentTrack?.id;
+    setState(prev => claimSteal(prev, localPlayerId, trackId, position));
     soundEffects.playTilePop(true);
   };
 
@@ -266,14 +273,15 @@ export const ClassicGame: React.FC<ClassicGameProps> = ({
     // een steal die binnenkomt terwijl de host op omdraaien drukt — precies het
     // moment waarop mensen HITSTER roepen — zou anders stilletjes verdwijnen.
     // De uitslag reist mee in state.lastOutcome, zodat álle toestellen hem zien.
-    setState(prev => resolveTurn(prev).state);
+    setState(prev => (prev.phase === 'placed' ? resolveTurn(prev).state : prev));
     // Voor het geluidje is de render-staat goed genoeg: of de plaatsing klopt
     // hangt niet af van laat binnengekomen steals
     if (resolveTurn(state).summary.placementCorrect) soundEffects.playBingoVictory();
   };
 
   const handleNext = () => {
-    setState(prev => nextTurn(prev));
+    const round = state.roundNumber;
+    setState(prev => (prev.phase === 'revealed' && prev.roundNumber === round ? nextTurn(prev) : prev));
     setViewedPlayerId(null);
     setSecondsLeft(snippetSeconds);
   };
@@ -291,7 +299,7 @@ export const ClassicGame: React.FC<ClassicGameProps> = ({
 
         {canControlPlayback ? (
           <button
-            onClick={() => setState(prev => playAgain(prev))}
+            onClick={() => setState(prev => (prev.winnerId ? playAgain(prev) : prev))}
             className="mt-4 px-5 py-2.5 rounded-xl bg-slate-950 text-amber-300 font-black text-xs uppercase tracking-wider flex items-center gap-2 mx-auto shadow-lg"
           >
             <RotateCw className="w-4 h-4" />
@@ -615,7 +623,11 @@ export const ClassicGame: React.FC<ClassicGameProps> = ({
                 <input
                   type="checkbox"
                   checked={state.claimedTitleArtist}
-                  onChange={e => setState(prev => ({ ...prev, claimedTitleArtist: e.target.checked, titleArtistDoubt: false }))}
+                  onChange={e => {
+                    const claimed = e.target.checked;
+                    const round = state.roundNumber;
+                    setState(prev => claimTitleArtist(prev, round, claimed));
+                  }}
                   className="accent-amber-500"
                 />
                 <Coins className="w-3.5 h-3.5 text-amber-400" />
@@ -630,7 +642,11 @@ export const ClassicGame: React.FC<ClassicGameProps> = ({
                 <input
                   type="checkbox"
                   checked={!!state.titleArtistDoubt}
-                  onChange={e => setState(prev => ({ ...prev, titleArtistDoubt: e.target.checked }))}
+                  onChange={e => {
+                    const doubt = e.target.checked;
+                    const round = state.roundNumber;
+                    setState(prev => doubtTitleArtist(prev, round, doubt));
+                  }}
                   className="accent-sky-500"
                 />
                 <HelpCircle className="w-3.5 h-3.5 text-sky-400" />

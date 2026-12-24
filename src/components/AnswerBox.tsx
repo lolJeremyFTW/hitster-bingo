@@ -1,16 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Lock, RotateCcw, CheckCircle2, XCircle, HelpCircle, Timer } from 'lucide-react';
 import type { CustomTrack, HitsterCategory, Language } from '../types/hitster';
-import { checkAnswer, type AnswerVerdict } from '../utils/answerCheck';
+import { judgeAnswer, type AnswerVerdict } from '../utils/answerCheck';
 import { soundEffects } from '../utils/soundEffects';
 
 interface AnswerBoxProps {
   category?: HitsterCategory;
-  track?: CustomTrack | null;
-  /** Pas na het onthullen wordt er nagekeken */
-  isRevealed: boolean;
+  /** Onwaar bij een fysieke Hitster-kaart: dan beoordelen de spelers zelf */
+  hasTrack: boolean;
+  /** Alleen gevuld na het onthullen; pas dan wordt er nagekeken */
+  track: CustomTrack | null;
   language: Language;
-  onVerdict?: (verdict: AnswerVerdict | null) => void;
+  /** Alleen bij een definitief oordeel */
+  onVerdict: (correct: boolean) => void;
+  /** Tekst zolang er geen opdracht is */
+  waitingText?: string;
 }
 
 /**
@@ -20,31 +24,30 @@ interface AnswerBoxProps {
  */
 export const AnswerBox: React.FC<AnswerBoxProps> = ({
   category,
+  hasTrack,
   track,
-  isRevealed,
   language,
-  onVerdict
+  onVerdict,
+  waitingText
 }) => {
   const [answer, setAnswer] = useState('');
   const [locked, setLocked] = useState(false);
-  const [verdict, setVerdict] = useState<AnswerVerdict | null>(null);
+  // Oordeel van de spelers zelf, als de app het niet kan nakijken
+  const [selfJudged, setSelfJudged] = useState<boolean | null>(null);
 
   const isNl = language === 'nl';
 
-  // Nakijken zodra het antwoord bekend mag zijn
+  const verdict: AnswerVerdict | null = useMemo(
+    () => judgeAnswer({ answer, locked, category, hasTrack, track, selfJudged }, language),
+    [answer, locked, category, hasTrack, track, selfJudged, language]
+  );
+
+  const settled = verdict && !verdict.needsManualCheck ? verdict.correct : null;
   useEffect(() => {
-    if (!isRevealed || !category || !track || !locked) {
-      if (!isRevealed) {
-        setVerdict(null);
-        onVerdict?.(null);
-      }
-      return;
-    }
-    const v = checkAnswer(answer, category, track, language);
-    setVerdict(v);
-    onVerdict?.(v);
-    if (v.correct) soundEffects.playTilePop(true);
-  }, [isRevealed, category, track, locked, answer, language, onVerdict]);
+    if (settled === null) return;
+    onVerdict(settled);
+    if (settled) soundEffects.playTilePop(true);
+  }, [settled, onVerdict]);
 
   const handleLock = (value?: string) => {
     const final = (value ?? answer).trim();
@@ -58,9 +61,9 @@ export const AnswerBox: React.FC<AnswerBoxProps> = ({
     return (
       <div className="w-full bg-slate-900/90 border border-slate-700 rounded-2xl p-4 mb-4 text-center">
         <p className="text-xs text-slate-400">
-          {isNl
+          {waitingText ?? (isNl
             ? 'Draai eerst aan de discobal om te bepalen wat je moet raden.'
-            : 'Spin the disco ball first to see what to guess.'}
+            : 'Spin the disco ball first to see what to guess.')}
         </p>
       </div>
     );
@@ -87,7 +90,7 @@ export const AnswerBox: React.FC<AnswerBoxProps> = ({
           <span className={`w-3 h-3 rounded-full ${category.dotClass}`} />
           <span>{isNl ? category.labelNl : category.labelEn}</span>
         </label>
-        {locked && !isRevealed && (
+        {locked && settled === null && (
           <span className="text-[10px] bg-green-500/20 text-green-300 font-bold px-2 py-0.5 rounded border border-green-500/30 flex items-center gap-1">
             <Lock className="w-3 h-3" />
             {isNl ? 'Vastgezet' : 'Locked'}
@@ -152,7 +155,7 @@ export const AnswerBox: React.FC<AnswerBoxProps> = ({
               {isNl ? 'Jouw antwoord: ' : 'Your answer: '}
               <span className="text-amber-300">{answer}</span>
             </span>
-            {!isRevealed && (
+            {settled === null && !track && (
               <button
                 onClick={() => { setLocked(false); soundEffects.playTilePop(false); }}
                 className="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center gap-1"
@@ -163,7 +166,7 @@ export const AnswerBox: React.FC<AnswerBoxProps> = ({
             )}
           </div>
 
-          {!isRevealed && (
+          {!verdict && (
             <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
               <Timer className="w-3.5 h-3.5" />
               {isNl
@@ -187,6 +190,22 @@ export const AnswerBox: React.FC<AnswerBoxProps> = ({
                 : <XCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />}
               <div>
                 <p>{verdict.message}</p>
+                {verdict.needsManualCheck && (
+                  <div className="flex gap-2 mt-2">
+                    <button
+                      onClick={() => setSelfJudged(true)}
+                      className="px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-500 text-white font-black"
+                    >
+                      {isNl ? 'Goed' : 'Correct'}
+                    </button>
+                    <button
+                      onClick={() => setSelfJudged(false)}
+                      className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 font-black"
+                    >
+                      {isNl ? 'Fout' : 'Wrong'}
+                    </button>
+                  </div>
+                )}
                 {verdict.correct && (
                   <p className="mt-1 font-extrabold">
                     {isNl

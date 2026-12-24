@@ -24,10 +24,13 @@ speaker via **Spotify Connect** (speakerkeuze in het klassieke scherm).
 
 ## Opzetten
 
-1. **Supabase** (multiplayer-kamers): maak een project, draai
-   `supabase/migrations/001_hitster.sql` in de SQL Editor en zet het schema
-   `hitster` bij *Settings → API → Exposed schemas*. Vul de URL en anon key in
-   waar `supabaseClient.ts` ze verwacht.
+1. **Supabase** (alleen voor kamers met meerdere telefoons): maak een project,
+   draai `supabase/migrations/001_hitster.sql` en daarna `002_kamers_dicht.sql`
+   in de SQL Editor en zet het schema `hitster` bij *Settings → API → Exposed
+   schemas*. Zet de URL en de publishable key in `VITE_SUPABASE_URL` en
+   `VITE_SUPABASE_PUBLISHABLE_KEY` (lokaal in `.env.local`, live bij Vercel).
+   Zonder deze twee werkt alles op één toestel; de lobby meldt dan dat kamers
+   niet kunnen.
 2. **Spotify**: er zit een Client ID ingebakken, dus inloggen is één klik. De
    bijbehorende app staat in Development Mode — voeg elk Spotify-account dat
    moet kunnen inloggen toe onder *User Management* in het
@@ -52,7 +55,8 @@ Open de app op **127.0.0.1**, niet op `localhost` — Spotify weigert `localhost
 als redirect URI. Voor Spotify-login tijdens lokaal ontwikkelen moet
 `http://127.0.0.1:5173` als redirect URI in het dashboard staan.
 
-`npm run build` bouwt (met typecheck), `npm run lint` draait oxlint. Elke push
+`npm test` draait de tests (Node 22.15 of nieuwer), `npm run build` bouwt (met
+typecheck), `npm run lint` draait oxlint. Elke push
 naar `main` deployt automatisch via Vercel.
 
 ## Goed om te weten
@@ -65,3 +69,9 @@ naar `main` deployt automatisch via Vercel.
 - Een telefoon die midden in het spel ververst, stapt automatisch terug in de
   kamer als dezelfde speler; opnieuw joinen met dezelfde naam neemt die speler
   ook over.
+- In een bingokamer draait de host de discobal en onthult hij het nummer; kleur
+  en onthulling staan bij iedereen. Speel je met fysieke Hitster-kaarten, trek
+  dan geen nummer in de app: na het vastzetten van je antwoord kies je zelf
+  "Goed" of "Fout".
+- Wie de kamercode heeft kan meespelen en de spelstand van die kamer lezen. Er
+  zijn geen accounts, dus zet geen persoonsgegevens in een naam.

@@ -321,6 +321,29 @@ export function generateHitsterBoard(
   return tiles;
 }
 
+/** Bingo volgens de discobal-regels: de kleur van een vakje bepaalt wat mag */
+export function usesHitsterRules(mode: GameMode): boolean {
+  return mode === 'sideA' || mode === 'sideB';
+}
+
+/**
+ * Verse kaart voor deze spelsoort. Elke plek die een kaart uitdeelt gaat
+ * hierlangs, zodat een volgende ronde dezelfde soort kaart geeft als de eerste.
+ */
+export function generateBoard(
+  roomCode: string,
+  playerSeed: number,
+  gridSize: GridSize,
+  mode: GameMode,
+  language: Language,
+  customTracks?: CustomTrack[]
+): BingoTile[] {
+  const roomSeed = generateRoomSeed(roomCode);
+  return usesHitsterRules(mode)
+    ? generateHitsterBoard(roomSeed, playerSeed, gridSize, mode, language, true)
+    : generateBingoBoard(roomSeed, playerSeed, gridSize, mode, language, true, customTracks);
+}
+
 export interface WinCheckResult {
   hasWin: boolean;
   winningIndices: number[];

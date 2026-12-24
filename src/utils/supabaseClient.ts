@@ -12,23 +12,32 @@ type HitsterClient = ReturnType<typeof createHitsterClient>;
  *
  * De publishable key hoort thuis in de frontend en komt sowieso in de
  * gebundelde JavaScript terecht; geheimhouden heeft geen zin. Wat de data
- * beschermt is Row Level Security in de database, niet deze sleutel. De
+ * beschermt is dat de tabellen dicht zitten en alles via functies loopt die om
+ * de kamercode vragen (supabase/migrations/002), niet deze sleutel. De
  * service_role key hoort hier dus nooit.
  *
  * Alles staat in het schema `hitster`, los van andere projecten in dezelfde
  * Supabase-instantie.
  */
 
-const SUPABASE_URL =
-  import.meta.env.VITE_SUPABASE_URL || 'https://ocepvzudvnlkylcblnra.supabase.co';
+/**
+ * Zonder deze twee instellingen zijn er geen kamers en speel je op één toestel.
+ * Er staat bewust geen vast adres in de code: het vorige project is opgeheven,
+ * en een adres dat niet bestaat ziet er in de app uit als een storing.
+ */
+const SUPABASE_URL: string | undefined = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_PUBLISHABLE_KEY: string | undefined = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-const SUPABASE_PUBLISHABLE_KEY =
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-  'sb_publishable_W7HvrBQ9Sx_zRSEUU1fLjg_enPX3tnZ';
+/** Liever na acht seconden een duidelijke melding dan eindeloos "Verbinden…" */
+const REQUEST_TIMEOUT_MS = 8000;
 
-function createHitsterClient() {
-  return createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+function createHitsterClient(url: string, key: string) {
+  return createClient(url, key, {
     db: { schema: 'hitster' },
+    global: {
+      fetch: (input, init) =>
+        fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
+    },
     auth: {
       // Spelers loggen niet in; een kamercode is genoeg
       persistSession: false,
@@ -44,30 +53,6 @@ let client: HitsterClient | null = null;
 
 export function getSupabase(): HitsterClient | null {
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return null;
-  if (!client) client = createHitsterClient();
+  if (!client) client = createHitsterClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
   return client;
-}
-
-export function isSupabaseConfigured(): boolean {
-  return !!SUPABASE_URL && !!SUPABASE_PUBLISHABLE_KEY;
-}
-
-/** Snelle controle of het schema bereikbaar is en de migratie gedraaid is. */
-export async function checkSupabaseReady(): Promise<{ ok: boolean; error?: string }> {
-  const sb = getSupabase();
-  if (!sb) return { ok: false, error: 'Supabase is niet geconfigureerd.' };
-
-  const { error } = await sb.from('rooms').select('code').limit(1);
-  if (error) {
-    // 42P01 = relation does not exist → migratie nog niet gedraaid
-    if (error.code === '42P01' || /does not exist|schema must be/i.test(error.message)) {
-      return {
-        ok: false,
-        error: 'De tabellen bestaan nog niet. Draai supabase/migrations/001_hitster.sql in de SQL Editor.',
-      };
-    }
-    return { ok: false, error: error.message };
-  }
-
-  return { ok: true };
 }

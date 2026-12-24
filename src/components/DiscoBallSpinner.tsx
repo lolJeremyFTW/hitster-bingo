@@ -9,19 +9,27 @@ interface DiscoBallSpinnerProps {
   activeCategory?: BingoCategory;
   onCategorySelected: (cat: BingoCategory) => void;
   language: Language;
+  /** Op de telefoon van een gast: de host draait, deze bal kijkt mee */
+  disabled?: boolean;
+  disabledLabel?: string;
 }
 
 export const DiscoBallSpinner: React.FC<DiscoBallSpinnerProps> = ({
   categories,
   activeCategory,
   onCategorySelected,
-  language
+  language,
+  disabled = false,
+  disabledLabel
 }) => {
   const [isSpinning, setIsSpinning] = useState(false);
   const [spinDeg, setSpinDeg] = useState(0);
+  // Tijdens het draaien alleen hier tonen; pas de uitkomst gaat naar de kamer
+  const [passing, setPassing] = useState<BingoCategory | undefined>();
+  const shown = passing ?? activeCategory;
 
   const handleSpin = () => {
-    if (isSpinning || categories.length === 0) return;
+    if (isSpinning || disabled || categories.length === 0) return;
 
     setIsSpinning(true);
     let ticks = 0;
@@ -33,14 +41,14 @@ export const DiscoBallSpinner: React.FC<DiscoBallSpinnerProps> = ({
     const spinInterval = setInterval(() => {
       ticks++;
       currentIdx = (currentIdx + 1) % categories.length;
-      onCategorySelected(categories[currentIdx]);
+      setPassing(categories[currentIdx]);
       soundEffects.playSpinTick(0.8 + (ticks / maxTicks) * 0.6);
 
       if (ticks >= maxTicks) {
         clearInterval(spinInterval);
         setIsSpinning(false);
-        const finalCategory = categories[currentIdx];
-        onCategorySelected(finalCategory);
+        setPassing(undefined);
+        onCategorySelected(categories[currentIdx]);
         soundEffects.playSpinSelected();
       }
     }, 80 + ticks * 12);
@@ -77,24 +85,28 @@ export const DiscoBallSpinner: React.FC<DiscoBallSpinnerProps> = ({
 
         <button
           onClick={handleSpin}
-          disabled={isSpinning}
+          disabled={disabled || isSpinning}
           className="mt-4 px-6 py-2.5 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg shadow-orange-500/30 flex items-center gap-2 transition-all transform hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50"
         >
           <RefreshCw className={`w-4 h-4 ${isSpinning ? 'animate-spin' : ''}`} />
-          <span>{isSpinning ? getTranslation(language, 'spinning') : getTranslation(language, 'spinDiscoBall')}</span>
+          <span>
+            {isSpinning
+              ? getTranslation(language, 'spinning')
+              : disabled && disabledLabel ? disabledLabel : getTranslation(language, 'spinDiscoBall')}
+          </span>
         </button>
       </div>
 
-      {activeCategory ? (
+      {shown ? (
         <div className="mt-4 p-4 rounded-xl bg-slate-950/80 border border-amber-500/40 text-left transition-all animate-fade-in shadow-inner">
           <div className="flex items-center gap-2 mb-1">
             <span className="w-3 h-3 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 animate-ping" />
             <h3 className="font-extrabold text-base sm:text-lg text-amber-200">
-              {isNl ? activeCategory.titleNl : activeCategory.titleEn}
+              {isNl ? shown.titleNl : shown.titleEn}
             </h3>
           </div>
           <p className="text-xs sm:text-sm text-slate-300 font-medium">
-            {isNl ? activeCategory.descNl : activeCategory.descEn}
+            {isNl ? shown.descNl : shown.descEn}
           </p>
         </div>
       ) : (

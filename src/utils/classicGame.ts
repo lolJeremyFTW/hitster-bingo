@@ -459,6 +459,50 @@ export function canSteal(state: ClassicGameState, playerId: string, position: nu
   return true;
 }
 
+/*
+ * De zetten hieronder krijgen de nieuwste stand, en dat hoeft niet de stand te
+ * zijn waarop de speler tikte: was iemand anders net voor, dan wordt de zet
+ * daar opnieuw op uitgevoerd. Past hij daar niet meer op, dan geven ze exact
+ * `state` terug en vervalt de zet.
+ */
+
+export function drawCard(state: ClassicGameState, track: CustomTrack): ClassicGameState {
+  if (state.currentTrack || state.winnerId) return state;
+  return { ...state, currentTrack: track, phase: 'listening', placedPosition: null, steals: [], lastOutcome: null };
+}
+
+export function placeCard(
+  state: ClassicGameState,
+  playerId: string,
+  trackId: string | undefined,
+  position: number
+): ClassicGameState {
+  if (state.phase !== 'listening' || !state.currentTrack || state.currentTrack.id !== trackId) return state;
+  if (state.players[state.activePlayerIndex]?.id !== playerId) return state;
+  return { ...state, placedPosition: position, phase: 'placed' };
+}
+
+export function claimSteal(
+  state: ClassicGameState,
+  playerId: string,
+  trackId: string | undefined,
+  position: number
+): ClassicGameState {
+  if (state.currentTrack?.id !== trackId || !canSteal(state, playerId, position)) return state;
+  return { ...state, steals: [...state.steals, { playerId, position }] };
+}
+
+/** Titel en artiest claimen kan tot de kaart omgedraaid is */
+export function claimTitleArtist(state: ClassicGameState, round: number, claimed: boolean): ClassicGameState {
+  if (state.roundNumber !== round || state.phase === 'revealed' || state.claimedTitleArtist === claimed) return state;
+  return { ...state, claimedTitleArtist: claimed, titleArtistDoubt: false };
+}
+
+export function doubtTitleArtist(state: ClassicGameState, round: number, doubt: boolean): ClassicGameState {
+  if (state.roundNumber !== round || state.phase === 'revealed' || !!state.titleArtistDoubt === doubt) return state;
+  return { ...state, titleArtistDoubt: doubt };
+}
+
 /** Drie munten inruilen voor een gratis, correct geplaatste kaart. */
 export function canBuyFreeCard(player: ClassicPlayer): boolean {
   return player.tokens >= TOKENS_FOR_FREE_CARD;

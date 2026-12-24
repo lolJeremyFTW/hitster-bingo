@@ -3,21 +3,26 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Sparkles, QrCode, Play, Users, Copy, Check, Grid, Flame, Music, ListOrdered } from 'lucide-react';
 import type { GameMode, GridSize, Language } from '../types/hitster';
 import { getTranslation } from '../utils/translations';
+import { randomRoomCode } from '../utils/roomApi';
 
 interface RoomLobbyProps {
   language: Language;
   onStartGame: (mode: GameMode, gridSize: GridSize, roomCode: string) => void;
   onJoinRoom: (code: string) => void;
-  activeRoomCode?: string;
   onOpenPlaylistStudio: () => void;
+  /** Onwaar als de kamerserver niet te bereiken is; null als dat nog niet bekend is */
+  roomsAvailable: boolean | null;
+  /** Waarom de speler terug in de lobby staat, bijvoorbeeld omdat de kamer weg is */
+  message?: string | null;
 }
 
 export const RoomLobby: React.FC<RoomLobbyProps> = ({
   language,
   onStartGame,
   onJoinRoom,
-  activeRoomCode,
-  onOpenPlaylistStudio
+  onOpenPlaylistStudio,
+  roomsAvailable,
+  message
 }) => {
   const [mode, setMode] = useState<GameMode>('sideA');
   const [gridSize, setGridSize] = useState<GridSize>(4);
@@ -25,17 +30,11 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
   const [copied, setCopied] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
 
-  const [roomCode] = useState(() => {
-    if (activeRoomCode) return activeRoomCode;
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let res = '';
-    for (let i = 0; i < 4; i++) {
-      res += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return res;
-  });
+  // Altijd een nieuwe code. De code van een vorige kamer hergebruiken nam de
+  // kamer over van wie daar nog zat te spelen.
+  const [roomCode] = useState(randomRoomCode);
 
-  const roomUrl = `${window.location.origin}${window.location.pathname}?room=${roomCode}&mode=${mode}&grid=${gridSize}`;
+  const roomUrl = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(roomUrl);
@@ -190,6 +189,14 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
           </div>
         </div>
 
+        {(message || roomsAvailable === false) && (
+          <p role="status" className="mt-5 p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-200 text-left leading-relaxed">
+            {message ?? (language === 'nl'
+              ? 'Samen spelen op meerdere telefoons kan nu niet: de kamerserver is niet bereikbaar. Op dit toestel spelen werkt wel.'
+              : 'Playing together on several phones is not possible right now: the room server cannot be reached. Playing on this device does work.')}
+          </p>
+        )}
+
         <div className="mt-6 pt-5 border-t border-slate-800 flex flex-col sm:flex-row items-center gap-3">
           <button
             onClick={handleCreate}
@@ -199,6 +206,7 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
             <span>{getTranslation(language, 'createGame')}</span>
           </button>
 
+          {roomsAvailable !== false && (
           <button
             onClick={() => setShowQRModal(true)}
             className="w-full sm:w-auto p-3 rounded-2xl bg-slate-950 border border-amber-500/40 text-amber-300 hover:bg-slate-850 flex items-center justify-center gap-2 font-bold text-xs"
@@ -206,6 +214,7 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
             <QrCode className="w-4 h-4 text-amber-400" />
             <span>QR Code</span>
           </button>
+          )}
         </div>
       </div>
 

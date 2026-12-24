@@ -13,6 +13,11 @@ interface JoinRoomModalProps {
   onCancel: () => void;
   /** De host opent de kamer in plaats van erin te stappen */
   isHost?: boolean;
+  /**
+   * Alleen voor de host, als een kamer niet lukt: het spel op dit toestel
+   * starten, zonder kamer.
+   */
+  onPlayLocal?: (name: string, startTokens?: number) => void;
   /** Toont de muntinstelling; alleen zinvol in de klassieke modus */
   showTokenSetting?: boolean;
 }
@@ -30,6 +35,7 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
   onJoin,
   onCancel,
   isHost = false,
+  onPlayLocal,
   showTokenSetting = false,
 }) => {
   // Naam onthouden, zodat je hem niet elke partij opnieuw hoeft te typen
@@ -38,11 +44,11 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
   const isNl = language === 'nl';
   const busy = status === 'connecting';
 
-  const submit = () => {
+  const submit = (start = onPlayLocal ?? onJoin) => {
     const schoon = name.trim();
     if (schoon.length < 2) return;
     localStorage.setItem('hitster_player_name', schoon);
-    onJoin(schoon, startTokens);
+    start(schoon, startTokens);
   };
 
   return (
@@ -57,10 +63,16 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
           </h2>
         </div>
         <p className="text-xs text-slate-400 mb-4">
-          {isHost
-            ? (isNl ? 'Je opent kamer ' : 'Opening room ')
-            : (isNl ? 'Je doet mee aan kamer ' : 'Joining room ')}
-          <span className="font-mono font-bold text-amber-300">#{roomCode}</span>
+          {onPlayLocal ? (
+            isNl ? 'Je speelt op dit toestel, zonder kamer.' : 'You are playing on this device, without a room.'
+          ) : (
+            <>
+              {isHost
+                ? (isNl ? 'Je opent kamer ' : 'Opening room ')
+                : (isNl ? 'Je doet mee aan kamer ' : 'Joining room ')}
+              <span className="font-mono font-bold text-amber-300">#{roomCode}</span>
+            </>
+          )}
         </p>
 
         <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
@@ -77,8 +89,8 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
           />
           <p className="text-[10px] text-slate-500 mt-1">
             {isNl
-              ? 'Deze naam zien de andere spelers op het scorebord.'
-              : 'Other players see this name on the scoreboard.'}
+              ? 'Deze naam staat op het scorebord.'
+              : 'This name appears on the scoreboard.'}
           </p>
 
           {isHost && showTokenSetting && (
@@ -134,11 +146,23 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
               {busy
                 ? (isNl ? 'Verbinden…' : 'Connecting…')
+                : onPlayLocal
+                  ? (isNl ? 'Speel op dit toestel' : 'Play on this device')
                 : isHost
                   ? (isNl ? 'Start spel' : 'Start game')
                   : (isNl ? 'Meedoen' : 'Join')}
             </button>
           </div>
+          {onPlayLocal && (
+            <button
+              type="button"
+              onClick={() => submit(onJoin)}
+              disabled={busy || name.trim().length < 2}
+              className="w-full mt-2 py-2 text-[11px] font-bold text-slate-400 hover:text-white disabled:opacity-40"
+            >
+              {isNl ? 'Kamer opnieuw proberen' : 'Try the room again'}
+            </button>
+          )}
         </form>
       </div>
     </div>

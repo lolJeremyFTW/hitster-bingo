@@ -20,6 +20,8 @@ interface BingoGridProps {
   hideYearGuess?: boolean;
   /** Kleur die nu afgekruist mag worden; laat die vakjes oplichten */
   markableColor?: HitsterColor;
+  /** Korte melding onder de bingoknop */
+  notice?: string | null;
 }
 
 export const BingoGrid: React.FC<BingoGridProps> = ({
@@ -33,7 +35,8 @@ export const BingoGrid: React.FC<BingoGridProps> = ({
   actualYear,
   roundKey,
   hideYearGuess = false,
-  markableColor
+  markableColor,
+  notice
 }) => {
   const [selectedHintTile, setSelectedHintTile] = useState<BingoTile | null>(null);
 
@@ -162,6 +165,10 @@ export const BingoGrid: React.FC<BingoGridProps> = ({
         <span>{getTranslation(language, 'callBingo')}</span>
         <Sparkles className="w-6 h-6 animate-spin" />
       </button>
+
+      {notice && (
+        <p role="status" className="mt-2 text-xs font-bold text-amber-300 text-center">{notice}</p>
+      )}
 
       {/* Tile Hint / Rules Popover Modal */}
       {selectedHintTile && (

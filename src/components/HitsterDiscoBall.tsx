@@ -8,8 +8,9 @@ interface HitsterDiscoBallProps {
   activeColor?: HitsterColor;
   onColorSelected: (color: HitsterColor) => void;
   language: Language;
-  /** Blokkeert draaien zolang de ronde nog loopt */
+  /** Op de telefoon van een gast: de host draait, deze bal kijkt mee */
   disabled?: boolean;
+  disabledLabel?: string;
 }
 
 /**
@@ -21,14 +22,16 @@ export const HitsterDiscoBall: React.FC<HitsterDiscoBallProps> = ({
   activeColor,
   onColorSelected,
   language,
-  disabled = false
+  disabled = false,
+  disabledLabel
 }) => {
   const [isSpinning, setIsSpinning] = useState(false);
   const [spinDeg, setSpinDeg] = useState(0);
-  const [highlight, setHighlight] = useState<HitsterColor | undefined>(activeColor);
+  const [highlight, setHighlight] = useState<HitsterColor | undefined>();
 
   const isNl = language === 'nl';
-  const activeCategory = categories.find(c => c.color === (activeColor ?? highlight));
+  const shownColor = isSpinning ? highlight : activeColor;
+  const activeCategory = categories.find(c => c.color === shownColor);
 
   const handleSpin = () => {
     if (isSpinning || disabled || categories.length === 0) return;
@@ -93,7 +96,7 @@ export const HitsterDiscoBall: React.FC<HitsterDiscoBallProps> = ({
                 <div
                   key={cat.color}
                   className={`${cat.dotClass} transition-opacity duration-150 ${
-                    highlight === cat.color ? 'opacity-100' : 'opacity-35'
+                    shownColor === cat.color ? 'opacity-100' : 'opacity-35'
                   } ${i === 4 ? 'col-span-2' : ''}`}
                 />
               ))}
@@ -112,6 +115,8 @@ export const HitsterDiscoBall: React.FC<HitsterDiscoBallProps> = ({
           <span>
             {isSpinning
               ? (isNl ? 'Draaien…' : 'Spinning…')
+              : disabled && disabledLabel
+              ? disabledLabel
               : (isNl ? 'Draai discobal' : 'Spin disco ball')}
           </span>
         </button>
@@ -131,7 +136,11 @@ export const HitsterDiscoBall: React.FC<HitsterDiscoBallProps> = ({
         </div>
       ) : (
         <p className="mt-4 text-xs text-slate-400 italic">
-          {isNl
+          {disabled
+            ? (isNl
+                ? 'De kleur van deze ronde verschijnt hier vanzelf.'
+                : 'The colour of this round will appear here.')
+            : isNl
             ? 'Draai aan de discobal om te bepalen wat je deze ronde moet raden.'
             : 'Spin the disco ball to decide what to guess this round.'}
         </p>
