@@ -45,12 +45,20 @@ export interface RpcClient {
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+/** Lengte van een nieuwe code. Codes van 4 tekens uit een eerdere versie blijven werken. */
+const NEW_CODE_LENGTH = 6;
+
+/** Langste code die migratie 002 toestaat; zoveel moet je kunnen intypen */
+export const MAX_ROOM_CODE_LENGTH = 8;
+
+/**
+ * De code is het enige wat een kamer afschermt, dus hij mag niet te voorspellen
+ * zijn. Een byte heeft 256 waarden en er zijn 32 tekens, dus elk teken komt
+ * even vaak voor.
+ */
 export function randomRoomCode(): string {
-  let code = '';
-  for (let i = 0; i < 4; i++) {
-    code += CODE_CHARS.charAt(Math.floor(Math.random() * CODE_CHARS.length));
-  }
-  return code;
+  const bytes = crypto.getRandomValues(new Uint8Array(NEW_CODE_LENGTH));
+  return Array.from(bytes, byte => CODE_CHARS[byte % CODE_CHARS.length]).join('');
 }
 
 function toRoomError(err: { code?: string; message: string }): RoomError {

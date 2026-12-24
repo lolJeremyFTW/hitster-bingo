@@ -3,7 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Sparkles, QrCode, Play, Users, Copy, Check, Grid, Flame, Music, ListOrdered } from 'lucide-react';
 import type { GameMode, GridSize, Language } from '../types/hitster';
 import { getTranslation } from '../utils/translations';
-import { randomRoomCode } from '../utils/roomApi';
+import { MAX_ROOM_CODE_LENGTH, randomRoomCode } from '../utils/roomApi';
 
 interface RoomLobbyProps {
   language: Language;
@@ -226,7 +226,7 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
         <form onSubmit={handleJoin} className="flex gap-2 max-w-md mx-auto">
           <input
             type="text"
-            maxLength={4}
+            maxLength={MAX_ROOM_CODE_LENGTH}
             value={inputCode}
             onChange={(e) => setInputCode(e.target.value.toUpperCase())}
             placeholder={getTranslation(language, 'enterCode')}
