@@ -191,7 +191,7 @@ export function checkAnswer(
       const actualIsBefore = actual < pivot;
       const a = normalise(answer);
       const saysBefore = /(voor|vóór|before|<)/.test(a);
-      const saysAfter = /(na|naar|after|vanaf|>)/.test(a);
+      const saysAfter = /(na|naar|after|vanaf|from|>)/.test(a);
 
       if (!saysBefore && !saysAfter) {
         return {
