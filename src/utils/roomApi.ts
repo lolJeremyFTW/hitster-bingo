@@ -1,7 +1,7 @@
 import type { SaveResult, Versioned } from './syncedState';
 
 /**
- * Verkeer met de kamerserver: de functies uit supabase/migrations/002.
+ * Verkeer met de kamerserver: de functies uit supabase/migrations/002 en 003.
  *
  * Los van React en van de echte client, zodat het met een nagemaakte server te
  * testen is.
@@ -25,7 +25,9 @@ export type RoomErrorKind =
   | 'offline'
   /** Server bereikbaar, maar de migraties zijn nog niet gedraaid */
   | 'not-migrated'
-  | 'not-found';
+  | 'not-found'
+  /** De naam hoort in deze kamer al bij een speler op een ander toestel */
+  | 'name-taken';
 
 export class RoomError extends Error {
   kind: RoomErrorKind;
@@ -61,6 +63,16 @@ export function randomRoomCode(): string {
   return Array.from(bytes, byte => CODE_CHARS[byte % CODE_CHARS.length]).join('');
 }
 
+/**
+ * Bewijst dat een toestel bij een speler hoort. Zonder dit kan niemand die
+ * speler overnemen, dus het mag alleen naar de kamerserver en nooit in de
+ * gedeelde stand of een seintje.
+ */
+export function newPlayerSecret(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function toRoomError(err: { code?: string; message: string }): RoomError {
   if (
     err.code === 'PGRST202' || err.code === 'PGRST106' || err.code === '42P01' || err.code === '42883' ||
@@ -68,7 +80,7 @@ function toRoomError(err: { code?: string; message: string }): RoomError {
   ) {
     return new RoomError(
       'not-migrated',
-      'De kamerserver is nog niet klaargezet. Draai beide bestanden in supabase/migrations en zet het schema "hitster" bij Exposed schemas.'
+      'De kamerserver is nog niet klaargezet. Draai alle bestanden in supabase/migrations op volgorde en zet het schema "hitster" bij Exposed schemas.'
     );
   }
   return new RoomError('offline', err.message);
@@ -99,37 +111,42 @@ export function createRoomApi(client: RpcClient | null) {
     snapshot,
 
     /** Opent een nieuwe kamer; bij een bezette code wordt een andere gekozen. */
-    create: async (preferredCode: string, mode: string, name: string) => {
+    create: async (preferredCode: string, mode: string, name: string, secret: string) => {
       let code = preferredCode;
       for (let attempt = 0; attempt < 5; attempt++) {
-        const playerId = (await call('create_room', { p_code: code, p_mode: mode, p_name: name })) as string | null;
+        const playerId = (await call('create_room', {
+          p_code: code, p_mode: mode, p_name: name, p_secret: secret,
+        })) as string | null;
         if (playerId) return { code, playerId };
         code = randomRoomCode();
       }
       throw new RoomError('offline', 'Geen vrije kamercode gevonden.');
     },
 
-    join: async (code: string, name: string): Promise<string> => {
-      const playerId = (await call('join_room', { p_code: code, p_name: name })) as string | null;
-      if (!playerId) throw new RoomError('not-found', `Kamer ${code} bestaat niet.`);
-      return playerId;
+    join: async (code: string, name: string, secret: string): Promise<string> => {
+      const result = (await call('join_room', { p_code: code, p_name: name, p_secret: secret })) as
+        { player?: string; taken?: boolean } | null;
+      if (!result) throw new RoomError('not-found', `Kamer ${code} bestaat niet.`);
+      if (!result.player) throw new RoomError('name-taken', `${name} doet al mee in kamer ${code}.`);
+      return result.player;
     },
 
     save: async <T extends Versioned>(
       code: string,
       playerId: string,
+      secret: string,
       expectedRev: number,
       state: T
     ): Promise<SaveResult<T>> => {
       const result = (await call('save_room_state', {
-        p_code: code, p_player: playerId, p_expected_rev: expectedRev, p_state: state,
+        p_code: code, p_player: playerId, p_secret: secret, p_expected_rev: expectedRev, p_state: state,
       })) as { saved: boolean; state?: T } | null;
       if (!result) throw new RoomError('not-found', `Kamer ${code} bestaat niet meer.`);
       return result.saved ? { status: 'saved' } : { status: 'conflict', current: result.state ?? null };
     },
 
-    leave: async (code: string, playerId: string) => {
-      await call('leave_room', { p_code: code, p_player: playerId });
+    leave: async (code: string, playerId: string, secret: string) => {
+      await call('leave_room', { p_code: code, p_player: playerId, p_secret: secret });
     },
   };
 }

@@ -99,11 +99,13 @@ test('feest-10: de kaart overleeft herladen en het sluiten van de tab, per spele
   assert.deepEqual(loadCard('ik'), { tiles, progress });
 });
 
-test('een sessie uit de vorige versie van de app wordt nog begrepen', () => {
+test('een sessie zonder geheim uit een vorige versie, of een kapotte, telt niet', () => {
   const opslag = fakeStorage();
   Object.defineProperty(globalThis, 'sessionStorage', { value: opslag, configurable: true });
   opslag.setItem('hitster_room_session', JSON.stringify({ code: 'ABCD', playerId: 'x' }));
-  assert.deepEqual(tabSession.load(), { kind: 'room', code: 'ABCD', playerId: 'x' });
+  assert.equal(tabSession.load(), null);
+  tabSession.save({ kind: 'room', code: 'ABCD', playerId: 'x', secret: 's' });
+  assert.deepEqual(tabSession.load(), { kind: 'room', code: 'ABCD', playerId: 'x', secret: 's' });
   opslag.setItem('hitster_room_session', 'kapot');
   assert.equal(tabSession.load(), null);
 });

@@ -1,6 +1,6 @@
 import type { Language } from '../types/hitster';
-import { tabSession, type SessionStore } from './gameStorage';
-import { RoomError, type RoomApi, type RoomErrorKind, type RoomPlayer, type RoomSnapshot } from './roomApi';
+import { deviceSecrets, tabSession, type SecretStore, type SessionStore } from './gameStorage';
+import { newPlayerSecret, RoomError, type RoomApi, type RoomErrorKind, type RoomPlayer, type RoomSnapshot } from './roomApi';
 import { createSyncedState, type Move, type Versioned } from './syncedState';
 
 /**
@@ -75,6 +75,10 @@ export function describeRoomError(error: RoomView['error'], language: Language):
       return isNl
         ? 'Deze kamer bestaat niet (meer). Controleer de code of laat de host het spel eerst starten.'
         : 'This room does not exist (anymore). Check the code or ask the host to start the game first.';
+    case 'name-taken':
+      return isNl
+        ? 'Deze naam doet al mee in de kamer. Kies een andere naam. Was jij dat zelf, open de kamer dan op het toestel en in de browser waarmee je eerder meedeed.'
+        : 'This name is already playing in the room. Choose another name. If that was you, open the room on the device and in the browser you used before.';
     case 'not-migrated':
       return error.detail;
     case 'offline':
@@ -84,10 +88,17 @@ export function describeRoomError(error: RoomView['error'], language: Language):
   }
 }
 
-export function createRoomSession(api: RoomApi, openChannel: OpenChannel, store: SessionStore = tabSession) {
+export function createRoomSession(
+  api: RoomApi,
+  openChannel: OpenChannel,
+  store: SessionStore = tabSession,
+  secrets: SecretStore = deviceSecrets
+) {
   let view: RoomView = LOBBY;
   let channel: RoomChannel | null = null;
   let localName = '';
+  // Hoort bij de speler in `view`; bewust geen deel van wat het scherm krijgt
+  let secret = '';
   // Alleen na een mislukte verbinding mag herstellen nog eens geprobeerd worden
   let restoreSettled = false;
   // Loopt op bij elke wissel van spel; een laat antwoord van het vorige telt niet
@@ -112,7 +123,7 @@ export function createRoomSession(api: RoomApi, openChannel: OpenChannel, store:
       if (!roomCode || !myPlayerId) return { status: 'saved' };
       const mine = generation;
       try {
-        const result = await api.save(roomCode, myPlayerId, expectedRev, next);
+        const result = await api.save(roomCode, myPlayerId, secret, expectedRev, next);
         if (mine === generation && result.status === 'saved') channel?.send('changed', {});
         return result;
       } catch (err) {
@@ -129,7 +140,7 @@ export function createRoomSession(api: RoomApi, openChannel: OpenChannel, store:
   function persist() {
     const { mode, roomCode, myPlayerId, state } = view;
     if (!mode || !myPlayerId) return;
-    if (roomCode) store.save({ kind: 'room', code: roomCode, playerId: myPlayerId });
+    if (roomCode) store.save({ kind: 'room', code: roomCode, playerId: myPlayerId, secret });
     else store.save({ kind: 'local', mode, playerId: myPlayerId, name: localName, state });
   }
 
@@ -185,9 +196,10 @@ export function createRoomSession(api: RoomApi, openChannel: OpenChannel, store:
     if (own) channel?.send('score', { playerId: view.myPlayerId, ...own });
   };
 
-  const enter = (code: string, playerId: string, room: RoomSnapshot) => {
+  const enter = (code: string, playerId: string, playerSecret: string, room: RoomSnapshot) => {
     generation++;
     channel?.close();
+    secret = playerSecret;
     view = {
       ...LOBBY,
       status: 'connected',
@@ -242,9 +254,11 @@ export function createRoomSession(api: RoomApi, openChannel: OpenChannel, store:
       // Een lopende poging om terug te keren naar de vorige kamer vervalt hiermee
       set({ status: 'connecting', error: null, restoring: false });
       try {
-        const { code, playerId } = await api.create(preferredCode, mode, name);
+        const created = newPlayerSecret();
+        const { code, playerId } = await api.create(preferredCode, mode, name, created);
+        secrets.save(code, name, created);
         if (mine !== generation) return false;
-        enter(code, playerId, {
+        enter(code, playerId, created, {
           mode,
           state: makeState(playerId),
           players: [{ id: playerId, name, isHost: true, joinedAt: '' }],
@@ -263,14 +277,22 @@ export function createRoomSession(api: RoomApi, openChannel: OpenChannel, store:
       const mine = ++generation;
       // Een lopende poging om terug te keren naar de vorige kamer vervalt hiermee
       set({ status: 'connecting', error: null, restoring: false });
+      const known = secrets.load(code, name);
+      const mySecret = known ?? newPlayerSecret();
+      // Vooraf bewaren: valt het antwoord van de server weg, dan staat de speler
+      // er al en is dit het enige waarmee je hem terugkrijgt
+      if (!known) secrets.save(code, name, mySecret);
       try {
-        const playerId = await api.join(code, name);
+        const playerId = await api.join(code, name, mySecret);
         const room = await api.snapshot(code);
         if (mine !== generation) return false;
         if (!room) throw new RoomError('not-found', '');
-        enter(code, playerId, room);
+        enter(code, playerId, mySecret, room);
         return true;
       } catch (err) {
+        if (!known && err instanceof RoomError && (err.kind === 'name-taken' || err.kind === 'not-found')) {
+          secrets.remove(code, name);
+        }
         if (mine === generation) fail(err);
         return false;
       }
@@ -322,7 +344,7 @@ export function createRoomSession(api: RoomApi, openChannel: OpenChannel, store:
           set({ restoring: false });
           return;
         }
-        enter(saved.code, saved.playerId, room);
+        enter(saved.code, saved.playerId, saved.secret, room);
       } catch (err) {
         // Geen verbinding is geen reden om de plek in de kamer te vergeten
         if (mine !== generation) return;
@@ -346,13 +368,16 @@ export function createRoomSession(api: RoomApi, openChannel: OpenChannel, store:
     refresh,
 
     leave: async () => {
-      const { roomCode, myPlayerId } = view;
+      const { roomCode, myPlayerId, players } = view;
+      const mySecret = secret;
       const old = channel;
       channel = null;
       toLobby();
       if (roomCode && myPlayerId) {
         try {
-          await api.leave(roomCode, myPlayerId);
+          await api.leave(roomCode, myPlayerId, mySecret);
+          const me = players.find(p => p.id === myPlayerId);
+          if (me) secrets.remove(roomCode, me.name);
           old?.send('changed', {});
         } catch { /* de anderen zien je dan nog even staan */ }
       }

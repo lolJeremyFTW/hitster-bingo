@@ -13,7 +13,7 @@ type HitsterClient = ReturnType<typeof createHitsterClient>;
  * De publishable key hoort thuis in de frontend en komt sowieso in de
  * gebundelde JavaScript terecht; geheimhouden heeft geen zin. Wat de data
  * beschermt is dat de tabellen dicht zitten en alles via functies loopt die om
- * de kamercode vragen (supabase/migrations/002), niet deze sleutel. De
+ * de kamercode vragen (supabase/migrations/002 en 003), niet deze sleutel. De
  * service_role key hoort hier dus nooit.
  *
  * Alles staat in het schema `hitster`, los van andere projecten in dezelfde

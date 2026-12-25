@@ -25,8 +25,8 @@ speaker via **Spotify Connect** (speakerkeuze in het klassieke scherm).
 ## Opzetten
 
 1. **Supabase** (alleen voor kamers met meerdere telefoons): maak een project,
-   draai `supabase/migrations/001_hitster.sql` en daarna `002_kamers_dicht.sql`
-   in de SQL Editor en zet het schema `hitster` bij *Settings → API → Exposed
+   draai `001_hitster.sql`, `002_kamers_dicht.sql` en `003_geheim_per_speler.sql`
+   uit `supabase/migrations` op die volgorde in de SQL Editor en zet het schema `hitster` bij *Settings → API → Exposed
    schemas*. Zet de URL en de publishable key in `VITE_SUPABASE_URL` en
    `VITE_SUPABASE_PUBLISHABLE_KEY` (lokaal in `.env.local`, live bij Vercel).
    Zonder deze twee werkt alles op één toestel; de lobby meldt dan dat kamers
@@ -67,8 +67,9 @@ naar `main` deployt automatisch via Vercel.
 - Spotify's eigen (editorial/algoritmische) playlists geven 404 voor
   dev-mode apps — kopieer zo'n lijst eerst naar een eigen playlist.
 - Een telefoon die midden in het spel ververst, stapt automatisch terug in de
-  kamer als dezelfde speler; opnieuw joinen met dezelfde naam neemt die speler
-  ook over.
+  kamer als dezelfde speler; opnieuw meedoen met dezelfde naam kan ook, maar
+  alleen op het toestel en in de browser waarmee je eerder meedeed. Op een ander
+  toestel kies je een andere naam; dat geldt ook voor de host.
 - In een bingokamer draait de host de discobal en onthult hij het nummer; kleur
   en onthulling staan bij iedereen. Speel je met fysieke Hitster-kaarten, trek
   dan geen nummer in de app: na het vastzetten van je antwoord kies je zelf

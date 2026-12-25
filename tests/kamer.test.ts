@@ -38,18 +38,18 @@ async function tafel(...gasten: string[]) {
   return { server, host, gasten: telefoons };
 }
 
-test('feest-2: terugkomen met dezelfde naam geeft de eigen stand terug, ook voor de host', async () => {
+test('feest-2: terugkomen op hetzelfde toestel met dezelfde naam geeft de eigen stand terug, ook voor de host', async () => {
   const { server, host } = await tafel('Bo');
   const voor = structuredClone(server.rooms.get('ABCD')!.state);
 
-  // Tab dicht en opnieuw meedoen: niets bewaard, alleen code en naam
-  const terug = server.createPhone();
-  assert.equal(await terug.session.joinRoom('ABCD', 'host'), true);
+  // Tab dicht en opnieuw meedoen: van de sessie is niets bewaard
+  const terug = host.reopen();
+  assert.equal(await terug.joinRoom('ABCD', 'host'), true);
   await settle();
 
-  assert.equal(terug.session.getView().isHost, true);
-  assert.equal(terug.session.getView().myPlayerId, host.session.getView().myPlayerId);
-  assert.equal(stand(terug.session).players[0].timeline.length, 1);
+  assert.equal(terug.getView().isHost, true);
+  assert.equal(terug.getView().myPlayerId, host.session.getView().myPlayerId);
+  assert.equal(stand(terug).players[0].timeline.length, 1);
   assert.deepEqual(server.rooms.get('ABCD')!.state, voor);
 });
 
