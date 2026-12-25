@@ -10,7 +10,9 @@
 -- uit de kamer intypt neemt die speler over. Zet hier geen persoonsgegevens in.
 --
 -- Draaien: na 001, Supabase Dashboard → SQL Editor → plakken → Run.
--- Opnieuw draaien mag.
+-- Opnieuw draaien mag, maar niet meer na 003: die vervangt de functies die een
+-- speler op naam overnemen of zonder geheim opslaan. Toch gebeurd, draai dan
+-- 003 opnieuw.
 
 -- ---------------------------------------------------------------------------
 -- Rechtstreekse toegang intrekken
